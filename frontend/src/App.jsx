@@ -27,6 +27,7 @@ const EMPTY_FORM = {
 function App() {
   const [internships, setInternships] = useState([])
   const [formData, setFormData] = useState(EMPTY_FORM)
+  const [editingId, setEditingId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -67,6 +68,32 @@ function App() {
     }))
   }
 
+  function handleEdit(internship) {
+    setEditingId(internship.id)
+
+    setFormData({
+      company: internship.company ?? '',
+      position: internship.position ?? '',
+      location: internship.location ?? '',
+      applicationUrl: internship.applicationUrl ?? '',
+      status: internship.status ?? 'SAVED',
+      deadline: internship.deadline ?? '',
+      appliedDate: internship.appliedDate ?? '',
+      notes: internship.notes ?? '',
+    })
+
+    setError('')
+    setSuccessMessage('')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function handleCancelEdit() {
+    setEditingId(null)
+    setFormData(EMPTY_FORM)
+    setError('')
+    setSuccessMessage('')
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
     setSubmitting(true)
@@ -85,16 +112,22 @@ function App() {
     }
 
     try {
-      const response = await fetch(API_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(requestBody),
-      })
+      const response = await fetch(
+          editingId === null ? API_URL : `${API_URL}/${editingId}`,
+          {
+            method: editingId === null ? 'POST' : 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(requestBody),
+          },
+      )
 
       if (!response.ok) {
-        let message = 'The internship could not be saved.'
+        let message =
+            editingId === null
+                ? 'The internship could not be saved.'
+                : 'The internship could not be updated.'
 
         try {
           const errorData = await response.json()
@@ -106,14 +139,25 @@ function App() {
         throw new Error(message)
       }
 
-      const createdInternship = await response.json()
+      const savedInternship = await response.json()
 
-      setInternships((currentInternships) => [
-        createdInternship,
-        ...currentInternships,
-      ])
+      if (editingId === null) {
+        setInternships((currentInternships) => [
+          savedInternship,
+          ...currentInternships,
+        ])
+        setSuccessMessage('Internship added successfully.')
+      } else {
+        setInternships((currentInternships) =>
+            currentInternships.map((internship) =>
+                internship.id === editingId ? savedInternship : internship,
+            ),
+        )
+        setSuccessMessage('Internship updated successfully.')
+      }
+
+      setEditingId(null)
       setFormData(EMPTY_FORM)
-      setSuccessMessage('Internship added successfully.')
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -140,6 +184,11 @@ function App() {
 
       if (!response.ok) {
         throw new Error('The internship could not be deleted.')
+      }
+
+      if (editingId === id) {
+        setEditingId(null)
+        setFormData(EMPTY_FORM)
       }
 
       setInternships((currentInternships) =>
@@ -219,8 +268,17 @@ function App() {
         <section className="dashboard-grid">
           <section className="panel">
             <div className="panel-heading">
-              <p className="eyebrow">New opportunity</p>
-              <h2>Add an internship</h2>
+              <p className="eyebrow">
+                {editingId === null
+                    ? 'New opportunity'
+                    : 'Editing opportunity'}
+              </p>
+
+              <h2>
+                {editingId === null
+                    ? 'Add an internship'
+                    : 'Edit internship'}
+              </h2>
             </div>
 
             <form className="internship-form" onSubmit={handleSubmit}>
@@ -327,8 +385,23 @@ function App() {
                   type="submit"
                   disabled={submitting}
               >
-                {submitting ? 'Saving…' : 'Add internship'}
+                {submitting
+                    ? 'Saving…'
+                    : editingId === null
+                        ? 'Add internship'
+                        : 'Save changes'}
               </button>
+
+              {editingId !== null && (
+                  <button
+                      className="refresh-button"
+                      type="button"
+                      onClick={handleCancelEdit}
+                      disabled={submitting}
+                  >
+                    Cancel edit
+                  </button>
+              )}
             </form>
           </section>
 
@@ -338,7 +411,9 @@ function App() {
               <h2>Your internships</h2>
             </div>
 
-            {loading && <p className="empty-state">Loading internships…</p>}
+            {loading && (
+                <p className="empty-state">Loading internships…</p>
+            )}
 
             {!loading && internships.length === 0 && (
                 <p className="empty-state">
@@ -380,7 +455,9 @@ function App() {
                     </dl>
 
                     {internship.notes && (
-                        <p className="internship-notes">{internship.notes}</p>
+                        <p className="internship-notes">
+                          {internship.notes}
+                        </p>
                     )}
 
                     <div className="card-actions">
@@ -395,9 +472,19 @@ function App() {
                       )}
 
                       <button
+                          className="refresh-button"
+                          type="button"
+                          onClick={() => handleEdit(internship)}
+                          disabled={submitting}
+                      >
+                        Edit
+                      </button>
+
+                      <button
                           className="delete-button"
                           type="button"
                           onClick={() => handleDelete(internship.id)}
+                          disabled={submitting}
                       >
                         Delete
                       </button>
