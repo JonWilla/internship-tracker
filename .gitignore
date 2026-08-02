@@ -1,0 +1,16 @@
+# IntelliJ IDEA
+.idea/
+**/.idea/
+*.iml
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Frontend generated files
+frontend/node_modules/
+frontend/dist/
+
+# Backend generated files
+backend/target/
