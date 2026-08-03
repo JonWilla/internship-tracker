@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
 
-const API_URL = 'http://localhost:8080/api/internships'
+const API_URL = '/api/internships'
 
 const STATUS_OPTIONS = [
   'SAVED',

@@ -12,6 +12,9 @@ The application uses a React dashboard, a Spring Boot REST API, and PostgreSQL p
 - Record company, position, location, deadline, and applied date
 - Store application URLs and personal notes
 - Delete internship records
+- Edit existing internships and update their statuses
+- Search by company, position, or location
+- Filter by status and sort by creation time, company, or deadline
 - View automatically calculated dashboard statistics
 - Preserve data in PostgreSQL after refreshing or restarting the application
 - Display loading, success, validation, and error messages
@@ -79,6 +82,7 @@ The frontend sends HTTP requests to the backend. The backend validates the reque
 ```text
 internship-tracker/
 ├── backend/
+│   ├── Dockerfile
 │   ├── src/
 │   │   ├── main/
 │   │   │   ├── java/
@@ -87,6 +91,8 @@ internship-tracker/
 │   ├── pom.xml
 │   └── mvnw.cmd
 ├── frontend/
+│   ├── Dockerfile
+│   ├── nginx.conf
 │   ├── src/
 │   │   ├── App.jsx
 │   │   ├── App.css
@@ -95,6 +101,8 @@ internship-tracker/
 │   ├── package.json
 │   ├── package-lock.json
 │   └── vite.config.js
+├── k8s/
+├── docker-compose.yml
 ├── .gitignore
 └── README.md
 ```
@@ -105,6 +113,8 @@ internship-tracker/
 |---|---|---|
 | `GET` | `/api/internships` | Retrieve all internships |
 | `POST` | `/api/internships` | Create a new internship |
+| `GET` | `/api/internships/{id}` | Retrieve one internship |
+| `PUT` | `/api/internships/{id}` | Update an internship |
 | `DELETE` | `/api/internships/{id}` | Delete an internship |
 
 The backend runs locally at:
@@ -218,6 +228,59 @@ npm run build
 
 The generated `frontend/dist` directory is excluded from Git.
 
+## Run with Docker Compose
+
+Docker Compose builds the frontend and backend, starts PostgreSQL, waits for
+health checks, and stores database files in a named volume.
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edit `.env` and replace the example password, then run:
+
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+
+Open `http://localhost:5173`. The API health endpoint is available at
+`http://localhost:8080/api/health`.
+
+Verify persistence by adding a record, restarting the services, and confirming
+the record remains:
+
+```powershell
+docker compose restart
+```
+
+Stop the application without deleting its database volume:
+
+```powershell
+docker compose down
+```
+
+## Kubernetes Manifests
+
+The `k8s` directory contains deployments and services for the React frontend,
+Spring Boot backend, and PostgreSQL, plus health probes and persistent storage.
+Before deployment, replace the example secret and publish the two application
+images named in `backend.yaml` and `frontend.yaml`.
+
+Pushing the `v1.0.0` Git tag runs the image-publishing workflow and creates the
+two GitHub Container Registry images referenced by the manifests.
+
+Validate and deploy with:
+
+```powershell
+kubectl kustomize k8s
+kubectl apply -k k8s
+kubectl get all -n internship-tracker
+```
+
+`secret.example.yaml` is a development template only. Use your cluster's secret
+manager for a real deployment.
+
 ## Git Safety
 
 The root `.gitignore` excludes:
@@ -238,21 +301,21 @@ The following workflows have been implemented and verified:
 - Internship creation
 - Internship retrieval
 - Internship deletion
+- Internship editing and status updates
+- Search, filtering, sorting, and result counts
 - Persistent records after browser refresh
 - Dashboard statistics
 - Frontend validation
 - Backend automated tests
 - Frontend linting and production build
+- Multi-stage Docker builds and Docker Compose orchestration
+- Kubernetes deployment, service, health-probe, and storage manifests
+- GitHub Actions for continuous integration and tagged container-image publishing
 
-## Planned Improvements
+## Possible Future Improvements
 
-- Edit existing internships
-- Update application statuses directly from the dashboard
-- Search and filter applications
-- Sort records by deadline or application date
 - Add authentication and user accounts
 - Add deadline reminders
-- Add deployment configuration
 - Add dashboard screenshots
 
 ## Author

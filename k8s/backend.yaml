@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: internship-tracker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: internship-tracker-backend
+  template:
+    metadata:
+      labels:
+        app: internship-tracker-backend
+    spec:
+      containers:
+        - name: backend
+          image: ghcr.io/jonwilla/internship-tracker-backend:v1.0.0
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://database:5432/internship_tracker
+            - name: SPRING_DATASOURCE_USERNAME
+              value: internship_user
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: internship-tracker-secrets
+                  key: database-password
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: internship-tracker
+spec:
+  selector:
+    app: internship-tracker-backend
+  ports:
+    - port: 8080
+      targetPort: 8080
