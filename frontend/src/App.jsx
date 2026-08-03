@@ -33,6 +33,10 @@ function App() {
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
 
+  const [searchTerm, setSearchTerm] = useState('')
+  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [sortOption, setSortOption] = useState('NEWEST')
+
   useEffect(() => {
     loadInternships()
   }, [])
@@ -92,6 +96,12 @@ function App() {
     setFormData(EMPTY_FORM)
     setError('')
     setSuccessMessage('')
+  }
+
+  function clearFilters() {
+    setSearchTerm('')
+    setStatusFilter('ALL')
+    setSortOption('NEWEST')
   }
 
   async function handleSubmit(event) {
@@ -216,6 +226,58 @@ function App() {
       [internships],
   )
 
+  const visibleInternships = useMemo(() => {
+    const normalizedSearch = searchTerm.trim().toLowerCase()
+
+    const filteredInternships = internships.filter((internship) => {
+      const matchesSearch =
+          normalizedSearch === '' ||
+          internship.company?.toLowerCase().includes(normalizedSearch) ||
+          internship.position?.toLowerCase().includes(normalizedSearch) ||
+          internship.location?.toLowerCase().includes(normalizedSearch)
+
+      const matchesStatus =
+          statusFilter === 'ALL' || internship.status === statusFilter
+
+      return matchesSearch && matchesStatus
+    })
+
+    return [...filteredInternships].sort((first, second) => {
+      switch (sortOption) {
+        case 'OLDEST':
+          return Number(first.id) - Number(second.id)
+
+        case 'COMPANY':
+          return first.company.localeCompare(second.company)
+
+        case 'DEADLINE': {
+          if (!first.deadline && !second.deadline) {
+            return 0
+          }
+
+          if (!first.deadline) {
+            return 1
+          }
+
+          if (!second.deadline) {
+            return -1
+          }
+
+          return first.deadline.localeCompare(second.deadline)
+        }
+
+        case 'NEWEST':
+        default:
+          return Number(second.id) - Number(first.id)
+      }
+    })
+  }, [internships, searchTerm, statusFilter, sortOption])
+
+  const filtersAreActive =
+      searchTerm.trim() !== '' ||
+      statusFilter !== 'ALL' ||
+      sortOption !== 'NEWEST'
+
   return (
       <main className="app-shell">
         <header className="page-header">
@@ -275,9 +337,7 @@ function App() {
               </p>
 
               <h2>
-                {editingId === null
-                    ? 'Add an internship'
-                    : 'Edit internship'}
+                {editingId === null ? 'Add an internship' : 'Edit internship'}
               </h2>
             </div>
 
@@ -411,9 +471,64 @@ function App() {
               <h2>Your internships</h2>
             </div>
 
-            {loading && (
-                <p className="empty-state">Loading internships…</p>
-            )}
+            <section className="filter-controls" aria-label="Internship filters">
+              <label>
+                Search
+                <input
+                    type="search"
+                    value={searchTerm}
+                    onChange={(event) => setSearchTerm(event.target.value)}
+                    placeholder="Company, position, or location"
+                />
+              </label>
+
+              <label>
+                Status
+                <select
+                    value={statusFilter}
+                    onChange={(event) => setStatusFilter(event.target.value)}
+                >
+                  <option value="ALL">All statuses</option>
+
+                  {STATUS_OPTIONS.map((status) => (
+                      <option key={status} value={status}>
+                        {status.replace('_', ' ')}
+                      </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Sort by
+                <select
+                    value={sortOption}
+                    onChange={(event) => setSortOption(event.target.value)}
+                >
+                  <option value="NEWEST">Newest added</option>
+                  <option value="OLDEST">Oldest added</option>
+                  <option value="COMPANY">Company A–Z</option>
+                  <option value="DEADLINE">Nearest deadline</option>
+                </select>
+              </label>
+
+              <div className="filter-summary">
+                <p>
+                  Showing <strong>{visibleInternships.length}</strong> of{' '}
+                  <strong>{internships.length}</strong> internships
+                </p>
+
+                <button
+                    className="refresh-button"
+                    type="button"
+                    onClick={clearFilters}
+                    disabled={!filtersAreActive}
+                >
+                  Clear filters
+                </button>
+              </div>
+            </section>
+
+            {loading && <p className="empty-state">Loading internships…</p>}
 
             {!loading && internships.length === 0 && (
                 <p className="empty-state">
@@ -421,8 +536,16 @@ function App() {
                 </p>
             )}
 
+            {!loading &&
+                internships.length > 0 &&
+                visibleInternships.length === 0 && (
+                    <p className="empty-state">
+                      No internships match your current search and filters.
+                    </p>
+                )}
+
             <div className="internship-list">
-              {internships.map((internship) => (
+              {visibleInternships.map((internship) => (
                   <article className="internship-card" key={internship.id}>
                     <div className="card-heading">
                       <div>
@@ -455,9 +578,7 @@ function App() {
                     </dl>
 
                     {internship.notes && (
-                        <p className="internship-notes">
-                          {internship.notes}
-                        </p>
+                        <p className="internship-notes">{internship.notes}</p>
                     )}
 
                     <div className="card-actions">
